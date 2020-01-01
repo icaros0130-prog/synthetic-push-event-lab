@@ -1,0 +1,53 @@
+name: Synthetic push event check
+on:
+  push:
+    branches:
+      - synthetic-preview-hold
+permissions: {}
+jobs:
+  event-only:
+    if: github.event.created == false && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Validate nine-commit event metadata only
+        shell: bash
+        run: |
+          python3 - <<'PY_EVENT'
+          """Synthetic push-event evidence only, no repository checkout or provider API."""
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          BRANCH = "refs/heads/synthetic-preview-hold"
+
+
+          def verify(event, ref, sha, event_name):
+              def is_sha(value):
+                  return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{40}", value)) and value != "0" * 40
+              if event_name != "push" or ref != BRANCH or event.get("ref") != BRANCH:
+                  return False
+              if any(event.get(k) is not False for k in ("created", "deleted", "forced")):
+                  return False
+              before, after = event.get("before"), event.get("after")
+              if not (is_sha(before) and is_sha(after) and before != after and after == sha):
+                  return False
+              commits, head = event.get("commits"), event.get("head_commit")
+              if not isinstance(commits, list) or len(commits) != 9 or not isinstance(head, dict):
+                  return False
+              if not all(isinstance(c, dict) and is_sha(c.get("id")) for c in commits):
+                  return False
+              ids = {c["id"] for c in commits}
+              return len(ids) == 9 and before not in ids and after in ids and head.get("id") == after
+
+
+          if __name__ == "__main__":
+              try:
+                  event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+                  if not verify(event, os.environ["GITHUB_REF"], os.environ["GITHUB_SHA"], os.environ["GITHUB_EVENT_NAME"]):
+                      raise ValueError("event rejected")
+              except Exception:
+                  raise SystemExit("SYNTHETIC_PUSH_EVENT_REJECTED")
+              print("SYNTHETIC_PUSH_EVENT_ACCEPTED_ONLY")
+          PY_EVENT
