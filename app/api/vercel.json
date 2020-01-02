@@ -1,5 +1,10 @@
 {
   "framework": null,
   "buildCommand": null,
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "git": {
+    "deploymentEnabled": {
+      "synthetic-preview-hold": false
+    }
+  }
 }
