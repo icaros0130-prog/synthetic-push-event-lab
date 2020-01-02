@@ -1,8 +1,8 @@
-name: Synthetic push event check
+name: Synthetic retest push event check
 on:
   push:
     branches:
-      - synthetic-preview-hold
+      - synthetic-preview-hold-retest
 permissions: {}
 jobs:
   event-only:
@@ -20,7 +20,7 @@ jobs:
           import re
           from pathlib import Path
 
-          BRANCH = "refs/heads/synthetic-preview-hold"
+          BRANCH = "refs/heads/synthetic-preview-hold-retest"
 
 
           def verify(event, ref, sha, event_name):
@@ -49,5 +49,15 @@ jobs:
                       raise ValueError("event rejected")
               except Exception:
                   raise SystemExit("SYNTHETIC_PUSH_EVENT_REJECTED")
+              evidence = {
+                  "ref": event["ref"],
+                  "before": event["before"],
+                  "after": event["after"],
+                  "created": event["created"],
+                  "deleted": event["deleted"],
+                  "forced": event["forced"],
+                  "commit_ids": sorted(c["id"] for c in event["commits"]),
+              }
+              print("SYNTHETIC_PUSH_EVENT_EVIDENCE " + json.dumps(evidence, sort_keys=True))
               print("SYNTHETIC_PUSH_EVENT_ACCEPTED_ONLY")
           PY_EVENT
